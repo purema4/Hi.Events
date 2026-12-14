@@ -42,7 +42,8 @@ export const getParentOrigin = (): string | null => {
     const parentUrl = getEmbedParentUrl();
     if (!parentUrl) return null;
     try {
-        return new URL(parentUrl).origin;
+        const origin = new URL(parentUrl).origin;
+        return origin === 'null' ? null : origin;
     } catch {
         return null;
     }
