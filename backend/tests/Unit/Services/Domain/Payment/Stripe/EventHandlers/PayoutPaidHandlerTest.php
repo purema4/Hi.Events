@@ -193,6 +193,31 @@ class PayoutPaidHandlerTest extends TestCase
         $this->assertTrue(true);
     }
 
+    public function test_handle_event_records_negative_payout_without_reconciling(): void
+    {
+        $payout = Payout::constructFrom([
+            'id' => 'po_debit',
+            'amount' => -9711,
+            'currency' => 'cad',
+            'status' => 'paid',
+            'arrival_date' => 1795478400,
+        ]);
+
+        $this->logger->shouldReceive('info')->twice();
+        $this->logger->shouldReceive('error')->never();
+
+        $this->stripeConfigurationService->shouldReceive('getPrimaryPlatform')->andReturn(null);
+        $this->stripeClientFactory->shouldNotReceive('createForPlatform');
+        $this->stripePaymentsRepository->shouldNotReceive('updateWhere');
+        $this->stripePayoutService->shouldReceive('createOrUpdatePayout')
+            ->with(m::on(fn ($dto) => $dto->payoutId === 'po_debit' && $dto->amountMinor === -9711))
+            ->once();
+
+        $this->handler->handleEvent($payout);
+
+        $this->assertTrue(true);
+    }
+
     public function test_handle_event_skips_transactions_with_no_charge_id(): void
     {
         $payout = Payout::constructFrom([
