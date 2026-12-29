@@ -33310,6 +33310,12 @@
           "created_at": {
             "type": "string"
           },
+          "updated_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "public_id": {
             "type": "string"
           },
@@ -33492,6 +33498,7 @@
           "last_name",
           "email",
           "created_at",
+          "updated_at",
           "public_id",
           "is_partially_refunded",
           "is_fully_refunded",
