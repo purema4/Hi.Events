@@ -17,6 +17,9 @@ use HiEvents\Repository\Interfaces\AttendeeRepositoryInterface;
 use HiEvents\Repository\Interfaces\EventRepositoryInterface;
 use HiEvents\Services\Domain\Attendee\SendAttendeeTicketService;
 use HiEvents\Services\Domain\SelfService\DTO\EditAttendeeResultDTO;
+use HiEvents\Services\Infrastructure\DomainEvents\DomainEventDispatcherService;
+use HiEvents\Services\Infrastructure\DomainEvents\Enums\DomainEventType;
+use HiEvents\Services\Infrastructure\DomainEvents\Events\AttendeeEvent;
 use Illuminate\Support\Facades\Mail;
 
 class SelfServiceEditAttendeeService
@@ -26,6 +29,7 @@ class SelfServiceEditAttendeeService
         private readonly EventRepositoryInterface $eventRepository,
         private readonly OrderAuditLogService $orderAuditLogService,
         private readonly SendAttendeeTicketService $sendAttendeeTicketService,
+        private readonly DomainEventDispatcherService $domainEventDispatcherService,
     ) {}
 
     public function editAttendee(
@@ -79,6 +83,11 @@ class SelfServiceEditAttendeeService
                 attributes: $updateData,
                 where: ['id' => $attendee->getId()]
             );
+
+            $this->domainEventDispatcherService->dispatch(new AttendeeEvent(
+                type: DomainEventType::ATTENDEE_UPDATED,
+                attendeeId: $attendee->getId(),
+            ));
 
             $event = $this->loadEventWithRelations($attendee->getEventId());
 

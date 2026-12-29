@@ -73,6 +73,7 @@ curl https://your-hi-events-host/api/events \
   -H "Accept: application/json"
 ```
 
+- Use `GET /api-key` with an API key to read its access level, expiry, last recorded use, and the instance version, contract and features. Session and OAuth tokens cannot call this endpoint. `permissions`, `scope`, `organizer_ids` and `event_ids` describe the member, as in `GET /users/me`. The key's `access` can further limit writes.
 - A key acts as the person who created it, in the one account it was created in, with that person's role, permissions and event access. It never has more access than its owner, and changes to the owner's role apply straight away.
 - **Read and write** keys can call every endpoint the owner can. **Read-only** keys can call `GET` endpoints and exports; other requests return `403` with `error_code: API_KEY_READ_ONLY`.
 - Keys can't sign in, or manage the user's profile, sign-in security, team, API keys, payouts or account settings. Those endpoints return `403` with `error_code: API_KEY_NOT_ALLOWED`.
@@ -128,9 +129,12 @@ Webhooks are configured per event or organizer (see the *Webhooks* endpoints) an
 {
     "event_type": "order.created",
     "event_sent_at": "2026-08-07T10:00:00+00:00",
+    "delivery_id": "874dff1f-1647-4163-8bcc-3348ce7c8c2d",
     "payload": { }
 }
 ```
+
+`delivery_id` is a UUID for one delivery to one subscription. Retries keep the same signed body, including `delivery_id` and `event_sent_at`. After verifying the signature, receivers can use this ID to ignore duplicate deliveries.
 
 `payload` matches the schema of the corresponding resource (see the *Schemas* section):
 
@@ -142,6 +146,8 @@ Webhooks are configured per event or organizer (see the *Webhooks* endpoints) an
 | `event.created`, `event.updated`, `event.archived` | `EventResource` |
 | `checkin.created`, `checkin.deleted` | `AttendeeCheckInResource` |
 | `occurrence.cancelled` | `EventOccurrenceResource` |
+
+Order and attendee notifications are dispatched after commit. Edits to contact details or answers notify the affected record, including self-service edits. Changing an attendee's ticket emits `attendee.updated`. Marking an order as paid emits both `order.marked_as_paid` and `order.updated`, plus `attendee.updated` for each attendee activated by the payment. Saving unchanged values emits nothing. Cancelling an attendee emits only `attendee.cancelled`.
 
 `email` on an order payload is `null` for box office sales made without a buyer email. `order.created` and `order.cancelled` additionally emit an `attendee.created` / `attendee.cancelled` webhook for each attendee on the order. Deliveries are signed: the `Signature` header contains an HMAC-SHA256 hash of the JSON body using your webhook's secret.
 MARKDOWN,

@@ -17,7 +17,7 @@ class ApiKeyRouteExposureTest extends TestCase
 
     private const API_KEY_ONLY_GUARD = 'auth:sanctum';
 
-    private const API_KEY_ONLY_ROUTES = ['POST mcp'];
+    private const API_KEY_ONLY_ROUTES = ['GET api-key', 'POST mcp'];
 
     private const SESSION_ONLY_ROUTES = [
         'DELETE accounts/deletion-request',

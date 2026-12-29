@@ -52,6 +52,15 @@ class EditAttendeeHandler
 
             $this->validateProductId($editAttendeeDTO, $attendee);
 
+            if ($attendee->getProductPriceId() === $editAttendeeDTO->product_price_id
+                && $attendee->getProductId() === $editAttendeeDTO->product_id
+                && $attendee->getFirstName() === $editAttendeeDTO->first_name
+                && $attendee->getLastName() === ($editAttendeeDTO->last_name ?? '')
+                && $attendee->getEmail() === $editAttendeeDTO->email
+                && $attendee->getNotes() === $editAttendeeDTO->notes) {
+                return $attendee;
+            }
+
             $this->adjustProductQuantities($attendee, $editAttendeeDTO);
 
             $updatedAttendee = $this->updateAttendee($editAttendeeDTO);

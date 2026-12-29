@@ -37,21 +37,25 @@ class EditOrderService
                 'event_id' => $eventId,
             ];
 
-            if ($this->orderRepository->findFirstWhere($where) === null) {
+            $order = $this->orderRepository->findFirstWhere($where);
+            if ($order === null) {
                 throw new ResourceNotFoundException(__('Order not found'));
             }
 
-            $this->orderRepository->updateWhere(
-                attributes: [
-                    ...array_filter([
-                        'first_name' => $firstName,
-                        'last_name' => $lastName,
-                        'notes' => $notes,
-                    ]),
-                    'email' => $email,
-                ],
-                where: $where,
-            );
+            $attributes = [
+                ...array_filter([
+                    'first_name' => $firstName,
+                    'last_name' => $lastName,
+                    'notes' => $notes,
+                ]),
+                'email' => $email,
+            ];
+            $original = $order->toArray();
+            if (array_replace($original, $attributes) === $original) {
+                return $order;
+            }
+
+            $this->orderRepository->updateWhere(attributes: $attributes, where: $where);
 
             $this->domainEventDispatcherService->dispatch(
                 new OrderEvent(

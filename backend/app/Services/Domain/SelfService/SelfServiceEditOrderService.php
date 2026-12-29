@@ -19,6 +19,9 @@ use HiEvents\Repository\Interfaces\EventRepositoryInterface;
 use HiEvents\Repository\Interfaces\OrderRepositoryInterface;
 use HiEvents\Services\Domain\Mail\SendOrderDetailsService;
 use HiEvents\Services\Domain\SelfService\DTO\EditOrderResultDTO;
+use HiEvents\Services\Infrastructure\DomainEvents\DomainEventDispatcherService;
+use HiEvents\Services\Infrastructure\DomainEvents\Enums\DomainEventType;
+use HiEvents\Services\Infrastructure\DomainEvents\Events\OrderEvent;
 use Illuminate\Support\Facades\Mail;
 
 class SelfServiceEditOrderService
@@ -28,6 +31,7 @@ class SelfServiceEditOrderService
         private readonly EventRepositoryInterface $eventRepository,
         private readonly OrderAuditLogService $orderAuditLogService,
         private readonly SendOrderDetailsService $sendOrderDetailsService,
+        private readonly DomainEventDispatcherService $domainEventDispatcherService,
     ) {}
 
     public function editOrder(
@@ -81,6 +85,11 @@ class SelfServiceEditOrderService
                 attributes: $updateData,
                 where: ['id' => $order->getId()]
             );
+
+            $this->domainEventDispatcherService->dispatch(new OrderEvent(
+                type: DomainEventType::ORDER_UPDATED,
+                orderId: $order->getId(),
+            ));
 
             $event = $this->loadEventWithRelations($order->getEventId());
 

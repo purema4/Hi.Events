@@ -170,7 +170,8 @@ class PartialEditAttendeeHandlerTest extends TestCase
             ->once()
             ->with(self::EVENT_ID, self::ORDER_CREATED_AT, 1, self::OCCURRENCE_ID);
         $this->cancellationService->shouldNotReceive('decrementForCancelledAttendee');
-        $this->domainEventDispatcherService->shouldNotReceive('dispatch');
+
+        $this->expectAttendeeUpdatedEvent();
 
         $this->handler->handle($this->dto(AttendeeStatus::ACTIVE));
 
@@ -294,6 +295,8 @@ class PartialEditAttendeeHandlerTest extends TestCase
         $this->cancellationService->shouldNotReceive('decrementForCancelledAttendee');
         $this->reactivationService->shouldNotReceive('incrementForReactivatedAttendee');
 
+        $this->expectAttendeeUpdatedEvent();
+
         $this->handler->handle(new PartialEditAttendeeDTO(
             attendee_id: self::ATTENDEE_ID,
             event_id: self::EVENT_ID,
@@ -354,6 +357,8 @@ class PartialEditAttendeeHandlerTest extends TestCase
         $this->givenAttendee(AttendeeStatus::ACTIVE);
         $this->attendeeRepository->shouldReceive('updateByIdWhere')->once()->andReturn(new AttendeeDomainObject);
         $this->seatingEventLock->shouldNotReceive('lock');
+
+        $this->expectAttendeeUpdatedEvent();
 
         $this->handler->handle(new PartialEditAttendeeDTO(
             attendee_id: self::ATTENDEE_ID,
@@ -419,7 +424,8 @@ class PartialEditAttendeeHandlerTest extends TestCase
         $this->productQuantityService->shouldNotReceive('decreaseQuantitySold');
         $this->reactivationService->shouldNotReceive('incrementForReactivatedAttendee');
         $this->cancellationService->shouldNotReceive('decrementForCancelledAttendee');
-        $this->domainEventDispatcherService->shouldNotReceive('dispatch');
+
+        $this->expectAttendeeUpdatedEvent();
 
         $this->handler->handle($this->dto(AttendeeStatus::ACTIVE));
 
@@ -439,6 +445,8 @@ class PartialEditAttendeeHandlerTest extends TestCase
         $this->reactivationService->shouldReceive('incrementForReactivatedAttendee')
             ->once()
             ->with(self::EVENT_ID, self::ORDER_CREATED_AT, 1, self::OCCURRENCE_ID);
+
+        $this->expectAttendeeUpdatedEvent();
 
         $this->handler->handle($this->dto(AttendeeStatus::AWAITING_PAYMENT));
     }
@@ -543,6 +551,14 @@ class PartialEditAttendeeHandlerTest extends TestCase
             ->once()
             ->with(['id' => self::ORDER_ID, 'event_id' => self::EVENT_ID])
             ->andReturn((new OrderDomainObject)->setId(self::ORDER_ID)->setCreatedAt(self::ORDER_CREATED_AT));
+    }
+
+    private function expectAttendeeUpdatedEvent(): void
+    {
+        $this->domainEventDispatcherService->shouldReceive('dispatch')
+            ->once()
+            ->with(Mockery::on(fn (AttendeeEvent $event) => $event->type === DomainEventType::ATTENDEE_UPDATED
+                && $event->attendeeId === self::ATTENDEE_ID));
     }
 
     private function expectAttendeeUpdatedWithStatus(AttendeeStatus $status): void

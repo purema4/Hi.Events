@@ -72,10 +72,7 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
             }
         }
 
-        $this->model = $this->model->orderBy(
-            column: $this->validateSortColumn($params->sort_by, OrderDomainObject::class),
-            direction: $this->validateSortDirection($params->sort_direction, OrderDomainObject::class),
-        );
+        $this->applyOrderSort($params);
 
         return $this->paginateWhere(
             where: $where,
@@ -133,17 +130,22 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
             ->where('events.account_id', $accountId)
             ->whereNull('events.deleted_at');
 
-        $sortBy = $this->validateSortColumn($params->sort_by, OrderDomainObject::class);
-        $this->model = $this->model->orderBy(
-            column: 'orders.'.$sortBy,
-            direction: $this->validateSortDirection($params->sort_direction, OrderDomainObject::class),
-        );
+        $this->applyOrderSort($params);
 
         return $this->paginateWhere(
             where: $where,
             limit: $params->per_page,
             page: $params->page,
         );
+    }
+
+    private function applyOrderSort(QueryParamsDTO $params): void
+    {
+        $column = $this->validateSortColumn($params->sort_by, OrderDomainObject::class);
+        $direction = $this->validateSortDirection($params->sort_direction, OrderDomainObject::class);
+        $this->model = $this->model
+            ->orderBy('orders.'.$column, $direction)
+            ->orderBy('orders.id', $direction);
     }
 
     public function getOrderItems(int $orderId)
@@ -279,7 +281,9 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
         $sortColumn = in_array($sortBy, $allowedSortColumns, true) ? $sortBy : 'created_at';
         $sortDir = in_array(strtolower($sortDirection), ['asc', 'desc']) ? $sortDirection : 'desc';
 
-        $this->model = $this->model->orderBy('orders.'.$sortColumn, $sortDir);
+        $this->model = $this->model
+            ->orderBy('orders.'.$sortColumn, $sortDir)
+            ->orderBy('orders.id', $sortDir);
 
         $this->loadRelation(new Relationship(EventDomainObject::class, nested: [
             new Relationship(AccountDomainObject::class, name: 'account'),
@@ -344,7 +348,10 @@ class OrderRepository extends BaseRepository implements OrderRepositoryInterface
             };
         }
 
-        $this->model = $this->model->orderBy(OrderDomainObjectAbstract::CREATED_AT, 'desc');
+        $direction = $this->validateSortDirection($params->sort_direction, OrderDomainObject::class);
+        $this->model = $this->model
+            ->orderBy('orders.created_at', $direction)
+            ->orderBy('orders.id', $direction);
 
         return $this->paginateWhere(
             where: $where,

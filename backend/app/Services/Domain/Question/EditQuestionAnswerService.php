@@ -7,6 +7,10 @@ use HiEvents\DomainObjects\QuestionDomainObject;
 use HiEvents\Repository\Eloquent\Value\Relationship;
 use HiEvents\Repository\Interfaces\QuestionAnswerRepositoryInterface;
 use HiEvents\Services\Domain\Question\Exception\InvalidAnswerException;
+use HiEvents\Services\Infrastructure\DomainEvents\DomainEventDispatcherService;
+use HiEvents\Services\Infrastructure\DomainEvents\Enums\DomainEventType;
+use HiEvents\Services\Infrastructure\DomainEvents\Events\AttendeeEvent;
+use HiEvents\Services\Infrastructure\DomainEvents\Events\OrderEvent;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 
@@ -15,6 +19,7 @@ class EditQuestionAnswerService
     public function __construct(
         private readonly QuestionAnswerRepositoryInterface $questionAnswerRepository,
         private readonly LoggerInterface $logger,
+        private readonly DomainEventDispatcherService $domainEventDispatcherService,
     ) {}
 
     /**
@@ -51,6 +56,10 @@ class EditQuestionAnswerService
             throw new InvalidAnswerException('Please provide a valid answer');
         }
 
+        if ($questionAnswer->getAnswer() === $answer) {
+            return;
+        }
+
         $this->questionAnswerRepository->updateWhere(
             attributes: [
                 'answer' => json_encode($answer, JSON_THROW_ON_ERROR),
@@ -59,6 +68,13 @@ class EditQuestionAnswerService
                 'id' => $questionAnswerId,
                 'order_id' => $order->getId(),
             ],
+        );
+
+        $attendeeId = $questionAnswer->getAttendeeId();
+        $this->domainEventDispatcherService->dispatch(
+            $attendeeId === null
+                ? new OrderEvent(type: DomainEventType::ORDER_UPDATED, orderId: $order->getId())
+                : new AttendeeEvent(type: DomainEventType::ATTENDEE_UPDATED, attendeeId: $attendeeId),
         );
     }
 }
