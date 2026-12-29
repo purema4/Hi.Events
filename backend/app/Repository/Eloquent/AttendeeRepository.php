@@ -104,6 +104,8 @@ class AttendeeRepository extends BaseRepository implements AttendeeRepositoryInt
             $this->model = $this->model->orderBy('attendees.'.$sortBy, $sortDirection);
         }
 
+        $this->model = $this->model->orderBy('attendees.id', $sortDirection);
+
         return $this->paginateWhere(
             where: $where,
             limit: $params->per_page,
@@ -167,6 +169,9 @@ class AttendeeRepository extends BaseRepository implements AttendeeRepositoryInt
 
         $this->loadRelation(new Relationship(AttendeeCheckInDomainObject::class, name: 'check_ins'));
         $this->loadRelation(new Relationship(EventOccurrenceDomainObject::class, name: 'event_occurrence'));
+
+        $direction = $this->validateSortDirection($params->sort_direction, AttendeeDomainObject::class);
+        $this->model = $this->model->orderBy('attendees.id', $direction);
 
         return $this->simplePaginateWhere(
             where: $where,
