@@ -2,7 +2,6 @@
 
 namespace HiEvents\Resources\User;
 
-use HiEvents\DomainObjects\Enums\Permission;
 use HiEvents\DomainObjects\UserDomainObject;
 use HiEvents\Resources\BaseResource;
 use HiEvents\Services\Domain\Auth\Access\AccountUserAccessService;
@@ -53,7 +52,9 @@ class UserResource extends BaseResource
                 'notify_new_orders' => $this->getCurrentAccountUser()?->getNotifyNewOrders(),
                 /** @var 'SSO'|'EXEMPT'|'PASSWORD'|null */
                 'sso_sign_in' => $this->getCurrentAccountUser()?->getSsoSignInRequirement()?->value,
-                'access' => $this->accessSummary(),
+                'access' => (new AccountUserAccessResource(
+                    app(AccountUserAccessService::class)->forAccountUser($this->getCurrentAccountUser())
+                ))->toArray($request),
             ]),
             $this->mergeWhen($this->isCurrentUser() && $this->getPendingEmail() !== null, fn () => [
                 'pending_email' => $this->getPendingEmail(),
@@ -64,21 +65,5 @@ class UserResource extends BaseResource
     private function isCurrentUser(): bool
     {
         return auth()->id() !== null && (int) auth()->id() === $this->getId();
-    }
-
-    private function accessSummary(): array
-    {
-        $access = app(AccountUserAccessService::class)->forAccountUser($this->getCurrentAccountUser());
-
-        return [
-            /** @var 'ACCOUNT'|'RESTRICTED' */
-            'scope' => $access->scope->value,
-            /** @var int[] */
-            'organizer_ids' => $access->organizerIds,
-            /** @var int[] */
-            'event_ids' => $access->eventIds,
-            /** @var array<int, 'EDIT'|'VIEW_FINANCIALS'|'ISSUE_REFUNDS'|'MANAGE_PAYMENTS'|'DELETE_EVENTS'|'MANAGE_TEAM'|'MANAGE_ACCOUNT'> */
-            'permissions' => array_map(static fn (Permission $permission) => $permission->value, $access->permissions),
-        ];
     }
 }

@@ -297,6 +297,14 @@ class OAuthFlowTest extends TestCase
         $this->assertDatabaseCount('oauth_connections', 0);
     }
 
+    public function test_an_oauth_access_token_is_not_an_api_key_for_introspection(): void
+    {
+        $clientId = $this->registerClient();
+        $tokens = $this->exchange($clientId, $this->approve($this->startAuthorization($clientId)))->json();
+
+        $this->getJson('/api-key', $this->apiKeyHeaders($tokens['access_token']))->assertForbidden();
+    }
+
     public function test_connected_apps_are_listed_apart_from_api_keys_and_can_be_disconnected(): void
     {
         $clientId = $this->registerClient();

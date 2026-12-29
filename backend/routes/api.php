@@ -140,6 +140,7 @@ use HiEvents\Http\Actions\Announcements\GetActiveAnnouncementsAction;
 use HiEvents\Http\Actions\ApiKeys\CreateApiKeyAction;
 use HiEvents\Http\Actions\ApiKeys\DeleteApiKeyAction;
 use HiEvents\Http\Actions\ApiKeys\GetApiKeysAction;
+use HiEvents\Http\Actions\ApiKeys\GetCurrentApiKeyAction;
 use HiEvents\Http\Actions\ApiReference\GetApiReferenceAction;
 use HiEvents\Http\Actions\AppleWallet\GetLatestAppleWalletPassAction;
 use HiEvents\Http\Actions\AppleWallet\GetUpdatableAppleWalletPassesAction;
@@ -567,6 +568,8 @@ $router->middleware(['auth:api'])->group(
         $router->delete('/oauth/connections/{connection_id}', DeleteOAuthConnectionAction::class)->whereNumber('connection_id');
     }
 );
+
+$router->get('/api-key', GetCurrentApiKeyAction::class)->middleware('auth:sanctum');
 
 /**
  * Signed-in routes, also available to API keys

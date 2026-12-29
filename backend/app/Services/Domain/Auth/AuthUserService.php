@@ -64,6 +64,11 @@ class AuthUserService
         return $this->currentApiKey() !== null;
     }
 
+    public function getAuthenticatedApiKeyId(): ?int
+    {
+        return $this->currentApiKey()?->getKey();
+    }
+
     public function apiKeyCanWrite(): bool
     {
         $apiKey = $this->currentApiKey();

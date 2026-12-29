@@ -73,6 +73,7 @@ curl https://your-hi-events-host/api/events \
   -H "Accept: application/json"
 ```
 
+- Use `GET /api-key` with an API key to read its access level, expiry, last recorded use, and the instance version, contract and features. Session and OAuth tokens cannot call this endpoint. `permissions`, `scope`, `organizer_ids` and `event_ids` describe the member, as in `GET /users/me`. The key's `access` can further limit writes.
 - A key acts as the person who created it, in the one account it was created in, with that person's role, permissions and event access. It never has more access than its owner, and changes to the owner's role apply straight away.
 - **Read and write** keys can call every endpoint the owner can. **Read-only** keys can call `GET` endpoints and exports; other requests return `403` with `error_code: API_KEY_READ_ONLY`.
 - Keys can't sign in, or manage the user's profile, sign-in security, team, API keys, payouts or account settings. Those endpoints return `403` with `error_code: API_KEY_NOT_ALLOWED`.
