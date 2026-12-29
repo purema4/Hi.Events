@@ -16,6 +16,7 @@ use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Psr\Http\Message\RequestInterface;
 use Tests\Concerns\ActsAsAccountUsers;
 use Tests\TestCase;
@@ -30,6 +31,8 @@ class WebhookDeliveryRetryTest extends TestCase
     private int $orderId;
 
     private int $webhookId;
+
+    private string $signingKey;
 
     /** @var array<int, array{request: RequestInterface}> */
     private array $sentRequests = [];
@@ -54,11 +57,12 @@ class WebhookDeliveryRetryTest extends TestCase
             'updated_at' => now(),
         ]);
 
+        $this->signingKey = Str::random(32);
         $this->webhookId = DB::table('webhooks')->insertGetId([
             'url' => 'http://127.0.0.1/hook',
             'event_types' => json_encode([DomainEventType::ORDER_UPDATED->value]),
             'status' => 'ENABLED',
-            'secret' => 'test-secret',
+            'secret' => $this->signingKey,
             'user_id' => $owner->id,
             'account_id' => $accountId,
             'event_id' => $eventId,
@@ -89,11 +93,14 @@ class WebhookDeliveryRetryTest extends TestCase
         $job = $this->queuedDelivery();
 
         $this->attempt($job, 1)->assertReleased(10);
+        $this->travel(10)->seconds();
         $this->attempt($job, 2)->assertNotReleased();
 
         $this->assertCount(2, $this->sentRequests);
         $first = $this->sentRequests[0]['request'];
         $retry = $this->sentRequests[1]['request'];
+        $this->assertSignedDelivery($first, $job->uuid);
+        $this->assertSignedDelivery($retry, $job->uuid);
         $this->assertSame((string) $first->getBody(), (string) $retry->getBody());
         $this->assertSame($first->getHeaderLine('Signature'), $retry->getHeaderLine('Signature'));
 
@@ -126,6 +133,38 @@ class WebhookDeliveryRetryTest extends TestCase
         $this->assertSame('sync', $job->connection);
         $this->assertNotSame(self::WEBHOOK_QUEUE, $job->queue);
         $this->assertSame(160 * 1024, strlen($job->payload['payload']->notes));
+
+        $this->fakeResponses([new Response(200)]);
+        $this->attempt($job, 1);
+        $this->assertSignedDelivery($this->sentRequests[0]['request'], $job->uuid);
+    }
+
+    public function test_each_subscription_gets_a_distinct_signed_delivery_id(): void
+    {
+        $subscription = (array) DB::table('webhooks')->find($this->webhookId);
+        unset($subscription['id']);
+        DB::table('webhooks')->insert($subscription);
+        $this->fakeResponses([new Response(200), new Response(200)]);
+        Queue::fake();
+
+        app(WebhookDispatchService::class)->dispatchOrderWebhook(DomainEventType::ORDER_UPDATED, $this->orderId);
+
+        $jobs = Queue::pushed(SecureCallWebhookJob::class);
+        $this->assertCount(2, $jobs);
+        $this->assertNotSame($jobs[0]->uuid, $jobs[1]->uuid);
+        foreach ($jobs as $index => $job) {
+            $this->attempt($job, 1);
+            $this->assertSignedDelivery($this->sentRequests[$index]['request'], $job->uuid);
+        }
+    }
+
+    private function assertSignedDelivery(RequestInterface $request, string $uuid): void
+    {
+        $body = (string) $request->getBody();
+        $envelope = json_decode($body, true, flags: JSON_THROW_ON_ERROR);
+        $this->assertTrue(Str::isUuid($uuid));
+        $this->assertSame($uuid, $envelope['delivery_id']);
+        $this->assertSame(hash_hmac('sha256', $body, $this->signingKey), $request->getHeaderLine('Signature'));
     }
 
     private function queuedDelivery(): SecureCallWebhookJob

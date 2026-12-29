@@ -128,9 +128,12 @@ Webhooks are configured per event or organizer (see the *Webhooks* endpoints) an
 {
     "event_type": "order.created",
     "event_sent_at": "2026-08-07T10:00:00+00:00",
+    "delivery_id": "874dff1f-1647-4163-8bcc-3348ce7c8c2d",
     "payload": { }
 }
 ```
+
+`delivery_id` is a UUID for one delivery to one subscription. Retries keep the same signed body, including `delivery_id` and `event_sent_at`. After verifying the signature, receivers can use this ID to ignore duplicate deliveries.
 
 `payload` matches the schema of the corresponding resource (see the *Schemas* section):
 

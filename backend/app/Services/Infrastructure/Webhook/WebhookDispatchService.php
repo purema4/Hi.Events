@@ -210,11 +210,12 @@ class WebhookDispatchService
         foreach ($webhooks as $webhook) {
             $this->logger->info("Dispatching webhook for event ID: $eventId and webhook ID: {$webhook->getId()}");
 
-            $call = WebhookCall::create()
-                ->url($webhook->getUrl())
+            $call = WebhookCall::create();
+            $call->url($webhook->getUrl())
                 ->payload([
                     'event_type' => $eventType->value,
                     'event_sent_at' => now()->toIso8601String(),
+                    'delivery_id' => $call->getUuid(),
                     'payload' => $resolvedPayload,
                 ])
                 ->useSecret($webhook->getSecret())
