@@ -91,7 +91,7 @@ class PartialEditAttendeeHandler
             $this->cancel($attendee);
         }
 
-        return $this->attendeeRepository->updateByIdWhere(
+        $updated = $this->attendeeRepository->updateByIdWhere(
             id: $data->attendee_id,
             attributes: [
                 'status' => $status ?? $attendee->getStatus(),
@@ -102,6 +102,21 @@ class PartialEditAttendeeHandler
             where: [
                 'event_id' => $data->event_id,
             ]);
+
+        $statusChanged = $status !== null && $status !== $attendee->getStatus();
+        if ($statusChanged
+            || ($data->first_name !== null && $data->first_name !== $attendee->getFirstName())
+            || ($data->last_name !== null && $data->last_name !== $attendee->getLastName())
+            || ($data->email !== null && $data->email !== $attendee->getEmail())) {
+            $this->domainEventDispatcherService->dispatch(new AttendeeEvent(
+                type: $statusChanged && $status === AttendeeStatus::CANCELLED->name
+                    ? DomainEventType::ATTENDEE_CANCELLED
+                    : DomainEventType::ATTENDEE_UPDATED,
+                attendeeId: $attendee->getId(),
+            ));
+        }
+
+        return $updated;
     }
 
     /**
@@ -169,13 +184,6 @@ class PartialEditAttendeeHandler
                 occurrenceId: $attendee->getEventOccurrenceId(),
             );
         }
-
-        $this->domainEventDispatcherService->dispatch(
-            new AttendeeEvent(
-                type: DomainEventType::ATTENDEE_CANCELLED,
-                attendeeId: $attendee->getId(),
-            )
-        );
     }
 
     /**

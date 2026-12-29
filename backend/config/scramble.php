@@ -146,6 +146,8 @@ Webhooks are configured per event or organizer (see the *Webhooks* endpoints) an
 | `checkin.created`, `checkin.deleted` | `AttendeeCheckInResource` |
 | `occurrence.cancelled` | `EventOccurrenceResource` |
 
+Order and attendee notifications are dispatched after commit. Edits to contact details or answers notify the affected record, including self-service edits. Changing an attendee's ticket emits `attendee.updated`. Marking an order as paid emits both `order.marked_as_paid` and `order.updated`, plus `attendee.updated` for each attendee activated by the payment. Saving unchanged values emits nothing. Cancelling an attendee emits only `attendee.cancelled`.
+
 `email` on an order payload is `null` for box office sales made without a buyer email. `order.created` and `order.cancelled` additionally emit an `attendee.created` / `attendee.cancelled` webhook for each attendee on the order. Deliveries are signed: the `Signature` header contains an HMAC-SHA256 hash of the JSON body using your webhook's secret.
 MARKDOWN,
     ],

@@ -12,6 +12,9 @@ use HiEvents\Repository\Interfaces\OrderRepositoryInterface;
 use HiEvents\Services\Domain\Mail\SendOrderDetailsService;
 use HiEvents\Services\Domain\SelfService\OrderAuditLogService;
 use HiEvents\Services\Domain\SelfService\SelfServiceEditOrderService;
+use HiEvents\Services\Infrastructure\DomainEvents\DomainEventDispatcherService;
+use HiEvents\Services\Infrastructure\DomainEvents\Enums\DomainEventType;
+use HiEvents\Services\Infrastructure\DomainEvents\Events\OrderEvent;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Mockery\MockInterface;
@@ -29,11 +32,15 @@ class SelfServiceEditOrderServiceTest extends TestCase
 
     private MockInterface|SendOrderDetailsService $sendOrderDetailsService;
 
+    private MockInterface|DomainEventDispatcherService $domainEvents;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         Mail::fake();
+        $this->domainEvents = Mockery::mock(DomainEventDispatcherService::class);
+        $this->domainEvents->shouldReceive('dispatch')->byDefault();
 
         $this->orderRepository = Mockery::mock(OrderRepositoryInterface::class);
         $this->eventRepository = Mockery::mock(EventRepositoryInterface::class);
@@ -44,12 +51,16 @@ class SelfServiceEditOrderServiceTest extends TestCase
             $this->orderRepository,
             $this->eventRepository,
             $this->orderAuditLogService,
-            $this->sendOrderDetailsService
+            $this->sendOrderDetailsService,
+            $this->domainEvents,
         );
     }
 
     public function test_successful_edit_updates_order_fields(): void
     {
+        $this->domainEvents->shouldReceive('dispatch')->once()
+            ->with(Mockery::on(fn (OrderEvent $event) => $event->type === DomainEventType::ORDER_UPDATED
+                && $event->orderId === 123));
         $order = Mockery::mock(OrderDomainObject::class);
         $order->shouldReceive('getId')->andReturn(123);
         $order->shouldReceive('getEventId')->andReturn(789);
@@ -199,6 +210,7 @@ class SelfServiceEditOrderServiceTest extends TestCase
 
     public function test_no_update_when_no_fields_change(): void
     {
+        $this->domainEvents->shouldNotReceive('dispatch');
         $order = Mockery::mock(OrderDomainObject::class);
         $order->shouldReceive('getId')->andReturn(123);
         $order->shouldReceive('getFirstName')->andReturn('John');

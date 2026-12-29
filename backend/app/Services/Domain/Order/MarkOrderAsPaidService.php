@@ -27,6 +27,7 @@ use HiEvents\Repository\Interfaces\OrderRepositoryInterface;
 use HiEvents\Services\Domain\Mail\SendOrderDetailsService;
 use HiEvents\Services\Infrastructure\DomainEvents\DomainEventDispatcherService;
 use HiEvents\Services\Infrastructure\DomainEvents\Enums\DomainEventType;
+use HiEvents\Services\Infrastructure\DomainEvents\Events\AttendeeEvent;
 use HiEvents\Services\Infrastructure\DomainEvents\Events\OrderEvent;
 use Illuminate\Database\DatabaseManager;
 use Throwable;
@@ -126,6 +127,11 @@ class MarkOrderAsPaidService
                 ),
             );
 
+            $this->domainEventDispatcherService->dispatch(new OrderEvent(
+                type: DomainEventType::ORDER_UPDATED,
+                orderId: $orderId,
+            ));
+
             $this->offlineApplicationFeeRecordService->record($updatedOrder);
 
             $this->sendOrderDetailsService->sendCustomerOrderSummary(
@@ -170,5 +176,14 @@ class MarkOrderAsPaidService
                 'status' => AttendeeStatus::AWAITING_PAYMENT->name,
             ],
         );
+
+        foreach ($updatedOrder->getAttendees() ?? [] as $attendee) {
+            if ($attendee->getStatus() === AttendeeStatus::AWAITING_PAYMENT->name) {
+                $this->domainEventDispatcherService->dispatch(new AttendeeEvent(
+                    type: DomainEventType::ATTENDEE_UPDATED,
+                    attendeeId: $attendee->getId(),
+                ));
+            }
+        }
     }
 }

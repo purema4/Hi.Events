@@ -191,7 +191,7 @@ class OrdersUpdatedAtTest extends TestCase
         );
 
         Event::fake([OrderStatusChangedEvent::class]);
-        $this->mock(DomainEventDispatcherService::class)->shouldReceive('dispatch')->once();
+        $this->mock(DomainEventDispatcherService::class)->shouldReceive('dispatch')->twice();
         $this->mock(SendOrderDetailsService::class)->shouldReceive('sendCustomerOrderSummary')->once();
 
         $this->app->make(MarkOrderAsPaidService::class)->markOrderAsPaid($orderId, $this->eventId);

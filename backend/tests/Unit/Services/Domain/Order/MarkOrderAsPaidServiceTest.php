@@ -124,6 +124,13 @@ class MarkOrderAsPaidServiceTest extends TestCase
                     && $event->orderId === self::ORDER_ID
             ));
 
+        $this->domainEventDispatcherService->shouldReceive('dispatch')
+            ->once()
+            ->with(Mockery::on(
+                fn (OrderEvent $event) => $event->type === DomainEventType::ORDER_UPDATED
+                    && $event->orderId === self::ORDER_ID
+            ));
+
         $this->sendOrderDetailsService->shouldReceive('sendCustomerOrderSummary')->once();
 
         $result = $this->service->markOrderAsPaid(self::ORDER_ID, self::EVENT_ID);
@@ -145,7 +152,7 @@ class MarkOrderAsPaidServiceTest extends TestCase
         $this->invoiceRepository->shouldReceive('findLatestInvoiceForOrder')->andReturnNull();
         $this->orderRepository->shouldReceive('updateFromArray')->once();
         $this->attendeeRepository->shouldReceive('updateWhere')->once();
-        $this->domainEventDispatcherService->shouldReceive('dispatch')->once();
+        $this->domainEventDispatcherService->shouldReceive('dispatch')->twice();
         $this->sendOrderDetailsService->shouldReceive('sendCustomerOrderSummary')->once();
 
         $this->affiliateRepository->shouldReceive('incrementSales')
@@ -161,7 +168,7 @@ class MarkOrderAsPaidServiceTest extends TestCase
         $this->givenEventWithoutOrganizerConfiguration();
         $this->orderRepository->shouldReceive('updateFromArray')->once();
         $this->attendeeRepository->shouldReceive('updateWhere')->once();
-        $this->domainEventDispatcherService->shouldReceive('dispatch')->once();
+        $this->domainEventDispatcherService->shouldReceive('dispatch')->twice();
         $this->sendOrderDetailsService->shouldReceive('sendCustomerOrderSummary')->once();
 
         $this->invoiceRepository->shouldReceive('findLatestInvoiceForOrder')
@@ -184,7 +191,7 @@ class MarkOrderAsPaidServiceTest extends TestCase
         $this->givenEventWithoutOrganizerConfiguration();
         $this->orderRepository->shouldReceive('updateFromArray')->once();
         $this->attendeeRepository->shouldReceive('updateWhere')->once();
-        $this->domainEventDispatcherService->shouldReceive('dispatch')->once();
+        $this->domainEventDispatcherService->shouldReceive('dispatch')->twice();
         $this->invoiceRepository->shouldReceive('findLatestInvoiceForOrder')
             ->once()
             ->with(self::ORDER_ID)

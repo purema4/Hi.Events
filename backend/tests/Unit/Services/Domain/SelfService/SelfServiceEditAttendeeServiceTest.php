@@ -14,6 +14,9 @@ use HiEvents\Repository\Interfaces\EventRepositoryInterface;
 use HiEvents\Services\Domain\Attendee\SendAttendeeTicketService;
 use HiEvents\Services\Domain\SelfService\OrderAuditLogService;
 use HiEvents\Services\Domain\SelfService\SelfServiceEditAttendeeService;
+use HiEvents\Services\Infrastructure\DomainEvents\DomainEventDispatcherService;
+use HiEvents\Services\Infrastructure\DomainEvents\Enums\DomainEventType;
+use HiEvents\Services\Infrastructure\DomainEvents\Events\AttendeeEvent;
 use Illuminate\Support\Facades\Mail;
 use Mockery;
 use Mockery\MockInterface;
@@ -31,11 +34,15 @@ class SelfServiceEditAttendeeServiceTest extends TestCase
 
     private MockInterface|SendAttendeeTicketService $sendAttendeeTicketService;
 
+    private MockInterface|DomainEventDispatcherService $domainEvents;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         Mail::fake();
+        $this->domainEvents = Mockery::mock(DomainEventDispatcherService::class);
+        $this->domainEvents->shouldReceive('dispatch')->byDefault();
 
         $this->attendeeRepository = Mockery::mock(AttendeeRepositoryInterface::class);
         $this->eventRepository = Mockery::mock(EventRepositoryInterface::class);
@@ -46,12 +53,16 @@ class SelfServiceEditAttendeeServiceTest extends TestCase
             $this->attendeeRepository,
             $this->eventRepository,
             $this->orderAuditLogService,
-            $this->sendAttendeeTicketService
+            $this->sendAttendeeTicketService,
+            $this->domainEvents,
         );
     }
 
     public function test_successful_edit_updates_attendee_fields(): void
     {
+        $this->domainEvents->shouldReceive('dispatch')->once()
+            ->with(Mockery::on(fn (AttendeeEvent $event) => $event->type === DomainEventType::ATTENDEE_UPDATED
+                && $event->attendeeId === 456));
         $attendee = Mockery::mock(AttendeeDomainObject::class);
         $attendee->shouldReceive('getId')->andReturn(456);
         $attendee->shouldReceive('getEventId')->andReturn(789);
@@ -226,6 +237,7 @@ class SelfServiceEditAttendeeServiceTest extends TestCase
 
     public function test_no_update_when_no_fields_change(): void
     {
+        $this->domainEvents->shouldNotReceive('dispatch');
         $attendee = Mockery::mock(AttendeeDomainObject::class);
         $attendee->shouldReceive('getId')->andReturn(456);
         $attendee->shouldReceive('getFirstName')->andReturn('John');

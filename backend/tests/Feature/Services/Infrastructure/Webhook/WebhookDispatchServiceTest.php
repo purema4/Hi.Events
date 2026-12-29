@@ -77,7 +77,8 @@ class WebhookDispatchServiceTest extends TestCase
             'first_name' => 'Ada',
             'last_name' => 'Buyer',
             'email' => 'ada@example.test',
-        ], $this->headersFor($member, $this->accountId))->assertOk();
+            'notes' => 'Updated notes',
+        ], $this->headersFor($member, $this->accountId))->assertOk()->assertJsonPath('data.notes', 'Updated notes');
 
         $this->assertArrayNotHasKey('total_gross', $response->json('data'));
         $this->assertSentPayloadHasFullPrices();
